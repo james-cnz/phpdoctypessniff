@@ -1076,7 +1076,7 @@ class PHPDocTypesSniff implements Sniff
 
             // Check no misplaced tags.
             if ($comment !== null) {
-                $this->checkNo($comment, ['@param', '@return', '@var']);
+                $this->checkNo($comment, ['@param', '@return', '@var', '@throws']);
             }
 
             // Check and store templates.
@@ -1559,6 +1559,63 @@ class PHPDocTypesSniff implements Sniff
                     }//end if
                 }//end foreach
             }//end if
+
+            // Check throws type.
+            if ($comment !== null) {
+                if (isset($comment->tags['@throws']) === false) {
+                    $comment->tags['@throws'] = [];
+                }
+
+                // Check each individual throws tag.
+                foreach ($comment->tags['@throws'] as $docThrows) {
+                    $docThrowsParsed = $this->typesUtil->parseTypeAndName(
+                        $scope,
+                        $docThrows->content,
+                        0,
+                        false
+                    );
+
+                    if ($docThrowsParsed->type === null) {
+                        $this->file->addError(
+                            'PHPDoc function throws type error: '.$docThrowsParsed->err,
+                            $docThrows->ptr,
+                            'PHPDocFunThrowsType'
+                        );
+                    } else {
+                        if ($this->checkTypeMatch === true
+                            && $this->typesUtil->comparetypes('object', $docThrowsParsed->type) === false
+                        ) {
+                            $this->file->addError(
+                                'PHPDoc function throws type mismatch',
+                                $docThrows->ptr,
+                                'PHPDocFunThrowsTypeMismatch'
+                            );
+                        }
+
+                        if ($this->checkTypePhpFig === true && $docThrowsParsed->phpFig === false) {
+                            $this->file->addError(
+                                "PHPDoc function throws type doesn't conform to PHP-FIG PSR-5",
+                                $docThrows->ptr,
+                                'PHPDocFunThrowsTypePHPFIG'
+                            );
+                        }
+
+                        if ($this->checkTypeStyle === true && $docThrowsParsed->fixed !== null) {
+                            $fix = $this->file->addFixableError(
+                                "PHPDoc function throws type doesn't conform to recommended style",
+                                $docThrows->ptr,
+                                'PHPDocFunThrowsypeStyle'
+                            );
+                            if ($fix === true) {
+                                $this->fixCommentTag(
+                                    $docThrows,
+                                    $docThrowsParsed->fixed
+                                );
+                            }
+                        }
+                    }//end if
+                }//end foreach
+            }//end if
         }//end if
 
     }//end processFunction()
@@ -1703,6 +1760,7 @@ class PHPDocTypesSniff implements Sniff
                         '@property-write',
                         '@param',
                         '@return',
+                        '@throws',
                     ]
                 );
 
